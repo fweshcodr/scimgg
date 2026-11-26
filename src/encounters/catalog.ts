@@ -77,6 +77,7 @@ export const ENCOUNTER_CATALOG: readonly EncounterCatalogEntry[] = [
     registered: true,
     retiredKinds: [{ kind: LEGACY_DUKE_KIND }],
   },
+  { kind: 'zulrah', variantKinds: [], slug: 'zulrah', registered: true },
 ];
 
 const ENTRY_BY_KIND: ReadonlyMap<string, EncounterCatalogEntry> = new Map(

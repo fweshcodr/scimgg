@@ -20,6 +20,7 @@ import { yamaAudioRules } from '../audio/yamaAudioRules';
 import { zukAudioRules } from '../audio/zukAudioRules';
 import { SOL_NPC_ID } from '../npcs/colosseum/constants';
 import { ZUK_NPC_ID, ZUK_SEQS } from '../npcs/inferno/constants';
+import { ZULRAH_RANGED_NPC_ID, ZULRAH_SEQS } from '../npcs/zulrah/constants';
 import type { BossPortraitConfig } from '../render/preview/bossPortraitFraming';
 import { OSRS_DEFAULT_PITCH } from '../render/projections/Projection3D';
 import { createDukeSceneBuilder, DUKE_ASLEEP_MENU_TYPE } from '../render/scene/dukeSceneBuilder';
@@ -238,6 +239,25 @@ export const ENCOUNTER_PRESENTATION_MODULES: readonly EncounterPresentationModul
       tagline: 'Duke Sucellus · Awakened',
       blurb: 'Start at full health or jump straight to vents, bile, orbs, or enrage.',
       wikiUrl: 'https://oldschool.runescape.wiki/w/Duke_Sucellus/Strategies#Awakened_mode',
+    },
+  },
+  {
+    // The common scene: the cues are `encounter_visual`, and the render config (`encounters/renderConfigs.ts`)
+    // brings the forms' clips and the cloud locs.
+    kind: 'zulrah',
+    // Facing north from the island's base, toward Zulrah's middle spot. Simulator policy.
+    defaultCamera: { yaw: 0, pitch: -40, zoom: 200 },
+    presentation: {
+      title: 'Zulrah',
+      tagline: "Zul-Andra · Zulrah's Shrine",
+      setupContext: 'Rotations 1–4',
+      blurb: 'Zulrah at Zul-Andra: all four rotations, with its ranged, magic, jad and tail phases.',
+      wikiUrl: 'https://oldschool.runescape.wiki/w/Zulrah/Strategies',
+      portrait: {
+        npcTypeId: ZULRAH_RANGED_NPC_ID,
+        idleSeqId: ZULRAH_SEQS.idle,
+        framing: { yaw: -30, pitch: -12, focusHeight: 0.8, span: 0.6 },
+      },
     },
   },
 ];

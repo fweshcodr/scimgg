@@ -11,6 +11,7 @@ import {
 import { applyMonsterStatOverrideToFormulaStats } from '../data/monsterData';
 import { hasPrayerRestorationEnhancement } from '../data/prayerRestoration';
 import { DEATH_CHARGE_SPELL, MARK_OF_DARKNESS_SPELL } from '../data/spellRunes';
+import { VENOM_IMMUNE_HEAD_IDS } from '../data/venomImmunity';
 import { gracefulRegenBonusPercent } from '../data/weightReducingClothing';
 import { baseEncounterKind } from '../encounters/catalog';
 import type { ObjTypeLoader } from '../rs/config/objtype/ObjTypeLoader';
@@ -466,6 +467,8 @@ export class SimulationEngine {
    * Cleared at the start of every advanced tick; see {@link didLastTickDiscardWalkTarget}.
    */
   private walkTargetDiscarded = false;
+  /** Whether the last advanced tick had the player stunned (`EncounterEngineRules.playerStunned`). */
+  private lastTickStunned = false;
   /** Run at the start of the next tick; see {@link queueEncounterCommand}. */
   private pendingEncounterCommands: EncounterCommand[] = [];
   private completionOwnership: EncounterCompletionOwnership = 'encounter-owned';
@@ -662,6 +665,11 @@ export class SimulationEngine {
    */
   public didLastTickDiscardWalkTarget(): boolean {
     return this.walkTargetDiscarded;
+  }
+
+  /** Whether the last advanced tick had the player stunned (`EncounterEngineRules.playerStunned`). */
+  public wasLastTickStunned(): boolean {
+    return this.lastTickStunned;
   }
 
   private buildNpcDefinitionContext(): NpcDefinitionContext {
@@ -1404,6 +1412,20 @@ export class SimulationEngine {
       this.pendingEquipmentSlotClicks = [];
       this.endPlayerInteraction();
     }
+    // A stunned player cannot move or attack, but can still pray, eat, drink and switch gear. The action
+    // lock above already drops everything, so the stun is only read outside it.
+    const stunned =
+      nextTick >= this.playerActionsUnlockTick &&
+      resolveDynamic(rules?.playerStunned, this.buildEngineContext()) === true;
+    this.lastTickStunned = stunned;
+    if (stunned) {
+      this.walkTargetDiscarded = true;
+      player.pendingInputOps = player.pendingInputOps.filter(
+        (op) => op.type !== 'attack_target' && op.type !== 'pickup_ground_item',
+      );
+      player.pendingItemPickup = null;
+      clearPlayerAttackIntent(player);
+    }
 
     // BAND 2 — INPUT. Every client op for this tick, in click order.
     this.processInputBand(nextTick);
@@ -1457,7 +1479,7 @@ export class SimulationEngine {
     if (nextTick < this.playerMovementUnbindTick) this.walkTargetDiscarded = true;
     const attackNpc = player.attackTarget ? this.worldState.actors.get(player.attackTarget) : undefined;
     const interactionNpc = this.getNpcInteractionTarget(player);
-    // Locked, bound or teleported earlier this tick: the walk target is no longer the player's to follow.
+    // Locked, bound, stunned or teleported earlier this tick: the walk target is no longer the player's to follow.
     if (this.walkTargetDiscarded) {
       movementResult = { position: [...player.position] as Coordinate, stepTiles: [] };
     } else if (interactionNpc) {
@@ -3949,6 +3971,7 @@ export class SimulationEngine {
     this.playerActionsUnlockTick = Number.NEGATIVE_INFINITY;
     this.playerMovementUnbindTick = Number.NEGATIVE_INFINITY;
     this.walkTargetDiscarded = false;
+    this.lastTickStunned = false;
     this.pendingNpcDefeats = [];
     // A command queued against the old run must not land in the new one.
     this.pendingEncounterCommands = [];
@@ -4413,6 +4436,11 @@ export class SimulationEngine {
     const player = this.player();
     const currentVarp = player.poisonState.poisonVarp;
     if (currentVarp < 0 || currentVarp >= VENOM_THRESHOLD) {
+      return;
+    }
+    // A worn serpentine helm (or its recolours) grants immunity to venom and poison; it does not cure
+    // what is already there (https://oldschool.runescape.wiki/w/Serpentine_helm).
+    if (player.equipment.head !== undefined && VENOM_IMMUNE_HEAD_IDS.has(player.equipment.head)) {
       return;
     }
 
