@@ -1413,10 +1413,11 @@ export class SimulationEngine {
       this.endPlayerInteraction();
     }
     // A stunned player cannot move or attack, but can still pray, eat, drink and switch gear. The action
-    // lock above already drops everything, so the stun is only read outside it.
-    const stunned =
+    // lock already drops everything, so the stun is only read outside it.
+    const isStunnedNow = (): boolean =>
       nextTick >= this.playerActionsUnlockTick &&
       resolveDynamic(rules?.playerStunned, this.buildEngineContext()) === true;
+    let stunned = isStunnedNow();
     this.lastTickStunned = stunned;
     if (stunned) {
       this.walkTargetDiscarded = true;
@@ -1464,6 +1465,17 @@ export class SimulationEngine {
     this.processPlayerQueueBand();
     this.processPlayerTimerBand(nextTick, previousTick, specEnergyAtTickStart);
     cancelBlockedPlayerAttack(player, this.worldState);
+
+    // A stun applied since the tick started (a hazard, an NPC turn, a hit from the player's queue)
+    // already blocks this tick's walk and attack, because all of those act before the player does.
+    // The prayer, food and gear inputs the input band ran this tick stand.
+    if (!stunned && isStunnedNow()) {
+      stunned = true;
+      this.lastTickStunned = true;
+      this.walkTargetDiscarded = true;
+      player.pendingItemPickup = null;
+      clearPlayerAttackIntent(player);
+    }
 
     // BAND 4 — PLAYER pre-move interaction. Runs before the step below because standing
     // on the tile is a precondition, not something this tick's step can satisfy: clicking a
