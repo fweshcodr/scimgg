@@ -28,4 +28,5 @@ registered, with what would settle it, in the [open questions](./zulrah-open-que
 | Venom immunity | One shared poison/venom immunity timer, set to each anti-venom's venom duration (45 s, 216 s, 378 s) |
 | Projectiles | 1044 ranged, 1045 cloud orbs, 1046 magic, 1047 snakeling orb; attacks fly 40→90 cycles at any distance (capture) |
 | Arena | Map squares 35_47 and 35_48: the engine accepts any tile inside the arena bounds (`isInTileSpace`), and terrain heights are composed across both squares |
+| Arena before the cache bake | The island's own 69 walkable tiles (`zulrahIslandTiles`, the pinned cache's bake tile for tile), without collision (no pillar line of sight) until the bake replaces it, as Sol Heredit serves its own arena; never the global default, which the cache sets to Yama's arena |
 | Loadouts | The wiki's five inventory setups slot for slot, plus Ranged Only with a Twisted bow; substitutions are in the open questions |
