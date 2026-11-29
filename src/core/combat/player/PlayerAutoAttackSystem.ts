@@ -487,7 +487,9 @@ function resolveRicochet(
 /**
  * Whether the hits already rolled against the primary target will kill it, scaled as they will be
  * when they land (an accurate 0 becomes 1). Every roll is made on the launch tick, so the game can
- * know this when it picks the ricochet's hops.
+ * know this when it picks the ricochet's hops. A target's hit cap (`NpcActor.incomingHitCap`, Zulrah's
+ * 45-50 over 50) replaces a hit with a draw made at impact, so here a capped hit counts as the
+ * draw's minimum: the arrow is lethal only if it kills whatever the draw.
  */
 function isLethalAtLaunch(
   target: NpcActor,
@@ -502,7 +504,9 @@ function isLethalAtLaunch(
   const damage = resolved.hits.reduce((total, hit) => {
     if (!hit.accurate) return total;
     const outgoing = Math.floor(Math.max(1, Math.floor(hit.damage)) * application.outgoingDamageMultiplier);
-    return total + Math.max(0, Math.floor(outgoing * application.specialAttackDamageMultiplier));
+    const applied = Math.max(0, Math.floor(outgoing * application.specialAttackDamageMultiplier));
+    const cap = target.incomingHitCap;
+    return total + (cap !== undefined && applied > cap.above ? cap.min : applied);
   }, 0);
   return damage >= target.vitals.hp;
 }
