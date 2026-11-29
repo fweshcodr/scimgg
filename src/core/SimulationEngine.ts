@@ -190,6 +190,7 @@ import {
 } from './npcDeath';
 import { npcFootprintsOverlap } from './npcOccupancy';
 import { NpcDefinitionCollection, type NpcDefinitionContext } from './npcs';
+import { applyPlayerPoison, VENOM_THRESHOLD } from './poison';
 import {
   type PrayerInputOutcome,
   prayerSetLogChanges,
@@ -309,8 +310,6 @@ const NON_METAL_BODY_NAME_FRAGMENTS = [
   'hide',
   "d'hide",
 ];
-
-const VENOM_THRESHOLD = 1_000_000;
 
 export interface SimulationEngineOptions {
   replayTakeoverWork?: ReplayTakeoverWork;
@@ -4409,22 +4408,9 @@ export class SimulationEngine {
     };
   }
 
-  private applyPoisonToPlayer(poisonVarp: number): void {
+  private applyPoisonToPlayer(severity: number): void {
     const player = this.player();
-    const currentVarp = player.poisonState.poisonVarp;
-    if (currentVarp < 0 || currentVarp >= VENOM_THRESHOLD) {
-      return;
-    }
-
-    // Reset tick counter on 0→nonzero transition so the first cycle is a full 30 ticks. The
-    // timer band runs AFTER the hit that poisons, so recording the tick is what stops it
-    // spending one of those 30 on the application tick itself.
-    const resetCounter = currentVarp === 0;
-    player.poisonState = {
-      ...player.poisonState,
-      poisonVarp: Math.max(currentVarp, poisonVarp),
-      ...(resetCounter ? { poisonTickCounter: POISON_TICK_INTERVAL, startedTick: this.worldState.tick } : {}),
-    };
+    player.poisonState = applyPlayerPoison(player.poisonState, severity, player.equipment.head, this.worldState.tick);
   }
 
   public getFailedCondition(): FailCondition | null {
