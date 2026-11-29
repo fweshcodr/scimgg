@@ -506,6 +506,63 @@ describe('Zulrah damage cap', () => {
   });
 });
 
+describe('Zulrah death with its attacks in flight', () => {
+  /** Runs until Zulrah has a damaging attack in the air at the player with at least 2 ticks to go. */
+  function attackInFlight(seed: number) {
+    const run = startRun(seed, { zulrahClouds: false, zulrahSnakelings: false });
+    const player = run.world.getPlayer();
+    if (!player) throw new Error('No player');
+    for (let i = 0; i < 600; i++) {
+      run.tick();
+      const hit = run.world.pendingHits.find(
+        (h) =>
+          h.sourceId === ZULRAH_ACTOR_ID &&
+          h.targetId === player.id &&
+          h.accuracySucceeded &&
+          h.rolledDamage > 0 &&
+          h.impactTick >= run.world.tick + 2,
+      );
+      const zulrah = run.zulrah();
+      if (hit && zulrah) return { run, player, zulrah, hit };
+    }
+    return null;
+  }
+
+  it('lands an attack released before the kill, as damage is decided at launch', () => {
+    const found = Array.from({ length: 10 }, (_, seed) => seed + 1)
+      .map(attackInFlight)
+      .find((result) => result !== null);
+    if (!found) throw new Error('No damaging Zulrah attack in flight');
+    const { run, player, zulrah, hit } = found;
+
+    // Kill it next tick, before the attack lands.
+    zulrah.vitals.hp = 1;
+    enqueueEnginePendingHit(run.engine, {
+      sourceId: 'player',
+      targetId: zulrah.id,
+      style: 'melee',
+      attackKind: 'melee_stab',
+      launchTick: run.world.tick,
+      impactTick: run.world.tick + 1,
+      rolledDamage: 1,
+      accuracySucceeded: true,
+    });
+    run.tick();
+    expect(zulrah.alive).toBe(false);
+    expect(run.world.pendingHits).toContain(hit);
+
+    const landed: unknown[] = [];
+    while (run.world.tick < hit.impactTick) {
+      run.tick();
+      landed.push(...run.engine.getLastTickEvents().filter((event) => event.type === 'hit_applied'));
+    }
+    expect(run.world.pendingHits).not.toContain(hit);
+    expect(landed).toContainEqual(
+      expect.objectContaining({ targetId: player.id, damage: hit.rolledDamage, attackKind: hit.attackKind }),
+    );
+  });
+});
+
 describe('Zulrah magma tail', () => {
   const MAGMA_PHASE = 1; // Rotation 1 phase 2: middle, magma, 2 tails.
   const playerHp = (run: Run) => run.world.getPlayer()?.vitals.hp ?? 0;

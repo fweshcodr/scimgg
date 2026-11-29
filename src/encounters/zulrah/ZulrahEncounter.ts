@@ -365,7 +365,8 @@ export class ZulrahEncounter implements Encounter {
     this.phase.stage = 'defeated';
     this.phase.hp = 0;
     this.phase.stageEndTick = null;
-    ctx.world.removePendingHitsBySource(defeat.npcId);
+    // Its released attacks still land: damage is decided when the attack is generated (wiki, Zulrah),
+    // so each keeps `sourceDeathPolicy: 'persist'` (`npcs/zulrah/zulrah.ts`).
     if (ownership === 'encounter-owned') {
       this.outcome = {
         phase: 'resolving',
