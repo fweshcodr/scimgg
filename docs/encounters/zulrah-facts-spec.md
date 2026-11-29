@@ -57,7 +57,7 @@ evidence: [policy](./zulrah-policy.md).
 | Venom: "The ranged and magic attacks will envenom the player unless they miss, even if blocked by a protection prayer"; snakelings "inflict venom with their attacks" | WS; W |
 | Venom damage: 6 per 18 s, +2 a hit, capped at 20; antipoison converts it to poison | WV Venom |
 | Anti-venom 12905/7/9/11: cures, venom immunity 36–54 s. Anti-venom+ 12913/5/7/9: 216 s (Venom table). Extended anti-venom+ 29824/27/30/33: 378 s per dose | WV |
-| Serpentine helm 12931 (charged) and its cosmetic recolours tanzanite 13197 and magma 13199: immunity to venom and poison while worn; does not cure | WV Serpentine helm; equipment data |
+| Serpentine helm 12931 (charged) and its cosmetic recolors tanzanite 13197 and magma 13199: immunity to venom and poison while worn; does not cure | WV Serpentine helm; equipment data |
 | Zulrah "will appear as soon as the player continues the dialogue or performs an action"; it "will never attack directly at the start; rather, Zulrah will fill the area with venom clouds" | W Transportation; WS All rotations |
 | Zulrah is one NPC that "changes forms by diving into the swamp and resurfacing somewhere else" | W |
 | The dive plays the death animation "forwards and backwards at faster speeds" (Mod Ash, quoted) | W Trivia |

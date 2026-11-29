@@ -938,7 +938,7 @@ const ZULRAH_PRESETS: Record<string, EncounterPreset> = {
     },
   },
   ranged_bowfa: {
-    // Loadout "Zulrah (ranged)" (Ranged Only): Bow of Faerdhinen in crystal armour.
+    // Loadout "Zulrah (ranged)" (Ranged Only): Bow of Faerdhinen in crystal armor.
     name: 'Ranged Only (Bow of Faerdhinen)',
     equipment: {
       head: 23971, // Crystal helm

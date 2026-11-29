@@ -437,7 +437,7 @@ function surfaceFacing(position: Coordinate): number {
   return facingToward({ position, size: ZULRAH_SIZE }, ZULRAH_SURFACE_FACING_TILE);
 }
 
-/** OSRS angle (0 south, 512 west, 1024 north, 1536 east) from the NPC's centre to a tile's centre. */
+/** OSRS angle (0 south, 512 west, 1024 north, 1536 east) from the NPC's center to a tile's center. */
 function facingToward(actor: Pick<NpcActor, 'position' | 'size'>, tile: Coordinate): number {
   const deltaX = tile[0] + 0.5 - (actor.position[0] + actor.size / 2);
   const deltaY = tile[1] + 0.5 - (actor.position[1] + actor.size / 2);

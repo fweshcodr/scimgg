@@ -1420,7 +1420,7 @@ describe('Zulrah venom', () => {
     expect(runUntilEnvenomed(run)).toBe(false);
   });
 
-  it('never envenoms a player wearing a serpentine helm or a recolour', () => {
+  it('never envenoms a player wearing a serpentine helm or a recolor', () => {
     for (const head of [12931, 13197, 13199]) {
       const run = startRun(9, { zulrahClouds: false });
       run.engine.setEquipment({ head });

@@ -6,7 +6,7 @@ registered, with what would settle it, in the [open questions](./zulrah-open-que
 ## Rules
 
 - A wiki word without a number ("several seconds") becomes one named
-  constant, labelled POLICY beside the code.
+  constant, labeled POLICY beside the code.
 - A cache id is used only for what its gameval name describes.
 - Timing is composed from fixed per-turn and per-transition durations, never fitted to an overall
   fight length.

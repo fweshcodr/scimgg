@@ -21,7 +21,7 @@ export interface ZulrahPublicState {
   readonly hp: number;
 }
 
-/** A venom cloud: its 3x3 centre, when it lands, and when it is gone. */
+/** A venom cloud: its 3x3 center, when it lands, and when it is gone. */
 export interface ZulrahCloudVisual {
   readonly center: readonly [number, number];
   readonly landTick: number;

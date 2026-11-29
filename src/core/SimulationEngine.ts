@@ -4450,7 +4450,7 @@ export class SimulationEngine {
     if (currentVarp < 0 || currentVarp >= VENOM_THRESHOLD) {
       return;
     }
-    // A worn serpentine helm (or its recolours) grants immunity to venom and poison; it does not cure
+    // A worn serpentine helm (or its recolors) grants immunity to venom and poison; it does not cure
     // what is already there (https://oldschool.runescape.wiki/w/Serpentine_helm).
     if (player.equipment.head !== undefined && VENOM_IMMUNE_HEAD_IDS.has(player.equipment.head)) {
       return;

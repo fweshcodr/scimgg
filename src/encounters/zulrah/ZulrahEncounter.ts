@@ -69,7 +69,7 @@ import type { ZulrahStage } from './snapshot';
 /** Zulrah is one actor for the whole fight; each form change transforms it in place. */
 export const ZULRAH_ACTOR_ID = 'zulrah';
 
-/** On the island's base, centred between the arms. Wiki tile-marker (28, 61) in region 9007. */
+/** On the island's base, centered between the arms. Wiki tile-marker (28, 61) in region 9007. */
 export const ZULRAH_PLAYER_START: Coordinate = [28, 61];
 const VICTORY_COMPLETION_DELAY_TICKS = 4;
 /**

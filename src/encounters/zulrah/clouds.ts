@@ -2,7 +2,7 @@ import { ZULRAH_CLOUD } from '../../npcs/zulrah/constants';
 import type { Coordinate } from '../../types/simulation';
 import { ZULRAH_ROTATIONS, type ZulrahPosition, type ZulrahRotationNumber } from './rotation';
 
-/** A venom cloud: its 3x3 centre, the tick it lands, and the tick it is gone. */
+/** A venom cloud: its 3x3 center, the tick it lands, and the tick it is gone. */
 export type ZulrahCloud = {
   readonly center: Coordinate;
   readonly landTick: number;

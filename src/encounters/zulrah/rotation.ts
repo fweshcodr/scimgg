@@ -19,7 +19,7 @@ export const ZULRAH_SPOTS: Readonly<Record<ZulrahSpot, Coordinate>> = {
   east: [36, 63],
 };
 
-/** A phase's non-attack action: a venom cloud barrage, or a snakeling orb (not modelled yet: idle). */
+/** A phase's non-attack action: a venom cloud barrage, or a snakeling orb (not modeled yet: idle). */
 export type ZulrahSpecial = 'cloud' | 'snakeling';
 
 export type ZulrahPhase = {
