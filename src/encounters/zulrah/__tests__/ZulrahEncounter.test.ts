@@ -440,6 +440,27 @@ describe('Zulrah stats from the Wiki rows', () => {
       expect(isImmuneToBurn(snakeling, 'normal'), style).toBe(false);
     }
   });
+
+  it('is weak to fire by 50% in every form, which fire spells read; the snakelings list no weakness', () => {
+    const run = startRun(1);
+    const zulrah = run.zulrah();
+    if (!zulrah) throw new Error('No Zulrah');
+    for (const form of ['serpentine', 'magma', 'tanzanite'] as const) {
+      transformZulrah(zulrah, {
+        form,
+        mode: 'idle',
+        actions: [],
+        position: [...ZULRAH_SPOTS.middle],
+        spawnTick: 1,
+        emergeTicks: 4,
+      });
+      expect(zulrah.formulaStats?.elementalWeakness, form).toEqual({ element: 'fire', percent: 50 });
+    }
+    for (const style of ['melee', 'magic'] as const) {
+      const snakeling = createSnakeling({ id: style, style, position: [23, 68], spawnTick: 1 });
+      expect(snakeling.formulaStats?.elementalWeakness ?? null, style).toBeNull();
+    }
+  });
 });
 
 describe('Zulrah damage cap', () => {
