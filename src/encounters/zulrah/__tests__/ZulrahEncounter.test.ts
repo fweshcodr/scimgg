@@ -15,9 +15,9 @@ import {
 import type { NpcProjectileCue } from '../../../core/events/encounterVisual';
 import { isEncounterVisualEvent } from '../../../core/events/encounterVisual';
 import { canReceiveNewAttack } from '../../../core/npcDeath';
+import { VENOM_THRESHOLD } from '../../../core/poison';
 import { mulberry32 } from '../../../core/rng';
 import { SimulationEngine } from '../../../core/SimulationEngine';
-import { VENOM_THRESHOLD } from '../../../core/timers';
 import type { WorldState } from '../../../core/WorldState';
 import {
   PLAYER_STUNNED_SPOTANIM_ID,

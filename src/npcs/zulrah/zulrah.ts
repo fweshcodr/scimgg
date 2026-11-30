@@ -13,7 +13,7 @@ import type { EncounterTickResult, EnvironmentalDamage } from '../../core/encoun
 import { emitEncounterVisual, type NpcProjectileCue } from '../../core/events/encounterVisual';
 import { canNpcActThisTurn, canReceiveNewAttack } from '../../core/npcDeath';
 import { createNpcDefinition, type NpcDefinitionContext } from '../../core/npcs';
-import { VENOM_THRESHOLD } from '../../core/timers';
+import { VENOM_THRESHOLD } from '../../core/poison';
 import { getMonsterFormulaStats } from '../../data/monsterData';
 import type { Coordinate, TickNumber } from '../../types/simulation';
 import { actorVisualTarget, npcProjectileSource } from '../projectileCue';

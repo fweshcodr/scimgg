@@ -5,7 +5,7 @@ import { clearBurnStacks, clearNpcPoison, type NpcActor } from '../actors/NpcAct
 import type { PlayerActor } from '../actors/PlayerActor';
 import type { ActorId, DamageType } from '../actors/types';
 import type { TickEvents } from '../events/TickEvents';
-import type { AttackKind, GameEvent, HitsplatType, RicochetFlight } from '../events/types';
+import type { AttackKind, GameEvent, HitsplatType, RicochetFlight, WeaponMotion } from '../events/types';
 import {
   canNpcActThisTurn,
   canReceiveKillTickSpell,
@@ -38,6 +38,7 @@ import {
   isStatDrainEffect,
 } from './player/specialAttacks/postHitEffects';
 import type { OnKillEffect, SpecialAttackEffect } from './player/specialAttacks/types';
+import { scalePlayerHitDamage } from './playerHitApplication';
 import { recoilDamage, wearsRecoilRing } from './recoil';
 import { notifyNpcOfPlayerAttack } from './retaliation';
 
@@ -149,6 +150,8 @@ export interface AttackResolution {
   damageCap?: 'target-hp' | 'none';
   /** Presentation only: the hops a ricocheting shot flies. Their hits are separate requests. */
   ricochets?: readonly RicochetFlight[];
+  /** Presentation only: which of the weapon's swings this is (`WeaponMotion`). */
+  weaponMotion?: WeaponMotion;
   /**
    * See {@link SourceDeathPolicy}. Production NPC requests always set it (`NpcAttackRequest`
    * requires it). Absent, a player attack persists and an NPC attack cancels, which is how every
@@ -531,6 +534,7 @@ export class CombatSystem {
         ammoId: attack.ammoId,
         ammoSource: attack.ammoSource,
         ...(attack.ricochets === undefined ? {} : { ricochets: attack.ricochets }),
+        ...(attack.weaponMotion === undefined ? {} : { weaponMotion: attack.weaponMotion }),
       };
       bridge.events.emit(attackStartedEvent);
       bridge.onAttackStarted?.();
@@ -1041,6 +1045,7 @@ export class CombatSystem {
       damageBonusPercent: override.damageBonusPercent,
       damageCap: override.damageCap,
       ricochets: override.ricochets,
+      weaponMotion: override.weaponMotion,
       sourceDeathPolicy: override.sourceDeathPolicy,
     };
   }
@@ -1075,16 +1080,11 @@ export class CombatSystem {
     if (attack.damageBonusPercent) {
       baseDamage += Math.floor((baseDamage * attack.damageBonusPercent) / 100);
     }
-    if (damageMode === 'standard' && bridge.outgoingDamageMultiplier !== undefined && source.kind === 'player') {
-      baseDamage = Math.max(0, Math.floor(baseDamage * bridge.outgoingDamageMultiplier));
-    }
-    if (
-      damageMode === 'standard' &&
-      bridge.specDamageMultiplier !== undefined &&
-      attack.usingSpecialAttack &&
-      source.kind === 'player'
-    ) {
-      baseDamage = Math.max(0, Math.floor(baseDamage * bridge.specDamageMultiplier));
+    if (damageMode === 'standard' && source.kind === 'player') {
+      baseDamage = scalePlayerHitDamage(baseDamage, {
+        outgoingDamageMultiplier: bridge.outgoingDamageMultiplier ?? 1,
+        specialAttackDamageMultiplier: attack.usingSpecialAttack ? (bridge.specDamageMultiplier ?? 1) : 1,
+      });
     }
 
     let blockStatDrains = false;
@@ -1431,6 +1431,7 @@ export class CombatSystem {
         target.vitals.hp = 0;
       }
     }
+    if (effectiveDamage > 0 && this.isNpcActor(target)) target.lastDamagedBy = source.id;
 
     const prayedCorrectly = attackType === 'typeless' ? null : this.didPrayCorrectly(attackType, activePrayer);
 

@@ -2742,11 +2742,7 @@ function AppShell({ devHarness }: { devHarness?: DevHarnessBoot } = {}) {
                   isDefault: saved.isDefault,
                   onReset: () => resetSavedSetup(setupKind),
                 }}
-                mechanicsToggles={
-                  encounterControlsForKind(setupKind)?.mechanicsToggles ?? [
-                    { key: 'infiniteHealth', label: 'Infinite Health' },
-                  ]
-                }
+                mechanicsToggles={encounterControlsForKind(setupKind)?.mechanicsToggles ?? []}
                 onStart={() => {
                   // An ordinary Start commits to a fight, leaving Tutorial Mode's setup and safety net.
                   if (tutorialMode) exitTutorialMode();

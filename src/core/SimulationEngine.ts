@@ -1,3 +1,4 @@
+import { isDizanasQuiver } from '../data/dizanasQuiver';
 import {
   EMPTY_VIAL_ID,
   getAttackDelayForTrack,
@@ -11,19 +12,13 @@ import {
 import { applyMonsterStatOverrideToFormulaStats } from '../data/monsterData';
 import { hasPrayerRestorationEnhancement } from '../data/prayerRestoration';
 import { DEATH_CHARGE_SPELL, MARK_OF_DARKNESS_SPELL } from '../data/spellRunes';
-import { VENOM_IMMUNE_HEAD_IDS } from '../data/venomImmunity';
 import { gracefulRegenBonusPercent } from '../data/weightReducingClothing';
 import { baseEncounterKind } from '../encounters/catalog';
 import type { ObjTypeLoader } from '../rs/config/objtype/ObjTypeLoader';
 import { SpotAnimID } from '../rs/config/spotanimtype/SpotAnimID';
 import type { PlayerEquipment } from '../rs/model/PlayerModelLoader';
 import { packHsl } from '../rs/util/ColorUtil';
-import {
-  getDefaultAttackStyleIndex,
-  getWeaponCategory,
-  getWeaponCategoryKey,
-  resolveActiveSpell,
-} from '../types/attackStyles';
+import { getDefaultAttackStyleIndex, getWeaponCategory, getWeaponCategoryKey } from '../types/attackStyles';
 import type { CombatSupplies } from '../types/encounterLoadout';
 import { cloneCombatSupplies, createEmptyCombatSupplies } from '../types/encounterLoadout';
 import type { EquipmentStats } from '../types/equipmentStats';
@@ -99,7 +94,12 @@ import {
   type FirstPartyPlayerAttackProjectionSummary,
   projectFirstPartyPlayerAttack,
 } from './combat/player/firstPartyPlayerAttack';
-import { processPlayerAutoAttack, resolvePlayerAttackParams } from './combat/player/PlayerAutoAttackSystem';
+import { obligatorMotion, obligatorRangeTiles, obligatorStrip } from './combat/player/obligator';
+import {
+  processPlayerAutoAttack,
+  resolveOrdinaryAutocast,
+  resolvePlayerAttackParams,
+} from './combat/player/PlayerAutoAttackSystem';
 import {
   cancelBlockedPlayerAttack,
   canPlayerStartAttackOn,
@@ -191,6 +191,7 @@ import {
 } from './npcDeath';
 import { npcFootprintsOverlap } from './npcOccupancy';
 import { NpcDefinitionCollection, type NpcDefinitionContext } from './npcs';
+import { applyPlayerPoison, VENOM_THRESHOLD } from './poison';
 import {
   type PrayerInputOutcome,
   prayerSetLogChanges,
@@ -311,8 +312,6 @@ const NON_METAL_BODY_NAME_FRAGMENTS = [
   "d'hide",
 ];
 
-const VENOM_THRESHOLD = 1_000_000;
-
 export interface SimulationEngineOptions {
   replayTakeoverWork?: ReplayTakeoverWork;
   startPos?: Coordinate;
@@ -367,6 +366,7 @@ export type EngineAction =
   | { type: 'equipFromInventory'; inventoryIndex: number; itemId: number; slot: keyof PlayerEquipment }
   | { type: 'equipAmmoFromInventory'; inventoryIndex: number; itemId: number }
   | { type: 'unequipAmmo' }
+  | { type: 'unequipQuiverAmmo' }
   | { type: 'itemAction'; inventoryIndex: number; option?: ItemActionOption }
   | { type: 'unequip'; slot: keyof PlayerEquipment }
   | { type: 'specialAttackToggle' }
@@ -405,7 +405,7 @@ export interface StartPositionStep {
   readonly isRunning: boolean;
 }
 
-interface EquipmentInputState {
+export interface EquipmentInputState {
   readonly inventory: Inventory;
   readonly equipment: PlayerEquipment;
   readonly combatSupplies: CombatSupplies;
@@ -753,7 +753,11 @@ export class SimulationEngine {
       };
     }
 
-    if (result.prayerPointsDelta !== undefined) {
+    // Infinite Prayer ignores a drain but keeps a restore; the hook's other effects (a lockout, say) still apply.
+    if (
+      result.prayerPointsDelta !== undefined &&
+      !(this.mechanicsConfig.infinitePrayer && result.prayerPointsDelta < 0)
+    ) {
       const player = this.player();
       const previousPoints = player.prayerState.points;
       player.prayerState = {
@@ -1310,7 +1314,7 @@ export class SimulationEngine {
    * back into it. Pure: returns the projected inventory (equipped ammo lives in
    * combat supplies, not equipment). Returns null when the slot is empty.
    */
-  public previewEquipAmmoFromInventory(
+  private previewEquipAmmoFromInventory(
     inventory: Inventory,
     supplies: CombatSupplies,
     inventoryIndex: number,
@@ -1324,22 +1328,6 @@ export class SimulationEngine {
     } else {
       nextInventory[inventoryIndex] = equippedAmmo === null ? null : { ...equippedAmmo };
     }
-    return nextInventory;
-  }
-
-  /**
-   * Client-prediction preview of the inventory after unequipping ammo. Mirrors
-   * the `unequip_ammo` tick handler: the equipped stack drops into the first
-   * empty inventory slot. Returns null when there is no equipped ammo or no free
-   * inventory slot.
-   */
-  public previewUnequipAmmo(inventory: Inventory, supplies: CombatSupplies): Inventory | null {
-    const equippedAmmo = supplies.equippedAmmo;
-    if (equippedAmmo === null) return null;
-    const emptyIndex = inventory.indexOf(null);
-    if (emptyIndex === -1) return null;
-    const nextInventory = [...inventory];
-    nextInventory[emptyIndex] = { ...equippedAmmo };
     return nextInventory;
   }
 
@@ -2021,15 +2009,20 @@ export class SimulationEngine {
             : undefined,
         }
       : undefined;
-    const prayerResult = tickPrayerDrain(
-      player.prayerState,
-      player.equipmentStats.prayer,
-      nextTick,
-      prayerDrainModifiers,
-    );
-    player.prayerState = prayerResult.state;
-    if (prayerResult.drained) {
-      this.finalizePrayerDepletion(nextTick);
+    if (this.mechanicsConfig.infinitePrayer) {
+      // Refilled each tick like Infinite Special Attack, so switching it on mid-fight tops the points up.
+      player.prayerState = { ...player.prayerState, points: player.prayerState.maxPoints };
+    } else {
+      const prayerResult = tickPrayerDrain(
+        player.prayerState,
+        player.equipmentStats.prayer,
+        nextTick,
+        prayerDrainModifiers,
+      );
+      player.prayerState = prayerResult.state;
+      if (prayerResult.drained) {
+        this.finalizePrayerDepletion(nextTick);
+      }
     }
 
     // Re-read the ring every tick rather than on equip alone: a mid-fight inventory switch changes
@@ -2420,6 +2413,9 @@ export class SimulationEngine {
       case 'unequipAmmo':
         this.queueUnequipAmmo();
         break;
+      case 'unequipQuiverAmmo':
+        this.queueUnequipQuiverAmmo();
+        break;
       case 'itemAction':
         this.queueItemAction(action.inventoryIndex, action.option);
         break;
@@ -2523,6 +2519,10 @@ export class SimulationEngine {
     this.queueInput({ type: 'unequip_ammo' });
   }
 
+  public queueUnequipQuiverAmmo(): void {
+    this.queueInput({ type: 'unequip_quiver_ammo' });
+  }
+
   public queueItemAction(inventoryIndex: number, option: ItemActionOption = 'default'): void {
     this.queueInput({ type: 'use_item', inventoryIndex, option });
   }
@@ -2568,7 +2568,8 @@ export class SimulationEngine {
           case 'equip':
           case 'unequip':
           case 'equip_ammo':
-          case 'unequip_ammo': {
+          case 'unequip_ammo':
+          case 'unequip_quiver_ammo': {
             const next = this.previewEquipmentOp(loadout, op);
             if (next) {
               if (next.equipment.weapon !== loadout.equipment.weapon) active = false;
@@ -2668,12 +2669,7 @@ export class SimulationEngine {
 
     const combatParams = this.getPlayerCombatParams(player);
     const formulaStyle = getFormulaStyle(player.equipment.weapon, player.selectedAttackStyleIndex);
-    const activeSpell = resolveActiveSpell({
-      weaponId: player.equipment.weapon,
-      selectedStyleIndex: player.selectedAttackStyleIndex,
-      selectedSpell: player.combatSupplies.selectedSpell,
-      spellbook: player.combatSupplies.spellbook,
-    });
+    const activeSpell = resolveOrdinaryAutocast(player, target, player.combatSupplies);
     const resources = resolveAttackResources({
       weaponId: player.equipment.weapon,
       equipment: player.equipment,
@@ -2694,6 +2690,11 @@ export class SimulationEngine {
       ? 'steady_state'
       : 'single_roll';
 
+    // The Obligator's Thrust strip, for its large-target bonus.
+    const thrustStrip =
+      obligatorMotion(player.equipment.weapon, player.selectedAttackStyleIndex) === 'thrust'
+        ? obligatorStrip(player.position, target)
+        : undefined;
     return projectFirstPartyPlayerAttack({
       player,
       target,
@@ -2719,6 +2720,7 @@ export class SimulationEngine {
         target.position[1],
         target.size,
       ),
+      ...(thrustStrip === undefined ? {} : { obligatorRangeTiles: obligatorRangeTiles(thrustStrip, target) }),
     });
   }
 
@@ -2800,7 +2802,11 @@ export class SimulationEngine {
     player.selectedAttackStyleIndex =
       rememberedIndex !== undefined && getWeaponCategory(player.equipment.weapon).styles[rememberedIndex] !== undefined
         ? rememberedIndex
-        : getDefaultAttackStyleIndex(player.equipment.weapon, player.combatSupplies.spellbook);
+        : getDefaultAttackStyleIndex(
+            player.equipment.weapon,
+            player.combatSupplies.spellbook,
+            player.equipmentStats.attackSpeed,
+          );
   }
 
   private isTwoHanded(itemId: number): boolean {
@@ -2869,6 +2875,7 @@ export class SimulationEngine {
         case 'equip':
         case 'equip_ammo':
         case 'unequip_ammo':
+        case 'unequip_quiver_ammo':
           this.applyEquipmentOp(op, attackOpSeen);
           break;
         case 'use_item':
@@ -3131,7 +3138,11 @@ export class SimulationEngine {
     return nextRejectionEmitted;
   }
 
-  private previewEquipmentOp(state: EquipmentInputState, action: QueuedEquipmentAction): EquipmentInputState | null {
+  /**
+   * What one queued equipment op does to inventory, equipment and supplies, as the tick applies it.
+   * Instant Inventory chains its client prediction through this, so it cannot drift from the tick.
+   */
+  public previewEquipmentOp(state: EquipmentInputState, action: QueuedEquipmentAction): EquipmentInputState | null {
     switch (action.type) {
       case 'unequip': {
         const preview = this.previewUnequipState(state.inventory, state.equipment, action.slot);
@@ -3162,11 +3173,18 @@ export class SimulationEngine {
           ? { ...state, inventory, combatSupplies: { ...state.combatSupplies, equippedAmmo: { id: action.itemId } } }
           : null;
       }
-      case 'unequip_ammo': {
-        const inventory = this.previewUnequipAmmo(state.inventory, state.combatSupplies);
-        return inventory
-          ? { ...state, inventory, combatSupplies: { ...state.combatSupplies, equippedAmmo: null } }
-          : null;
+      case 'unequip_ammo':
+      case 'unequip_quiver_ammo': {
+        // The stack drops into the first empty inventory slot. Only a worn quiver's stack is
+        // reachable from the equipment panel.
+        const source = action.type === 'unequip_ammo' ? 'equippedAmmo' : 'quiverAmmo';
+        const ammo = state.combatSupplies[source];
+        if (ammo === null || (source === 'quiverAmmo' && !isDizanasQuiver(state.equipment.cape))) return null;
+        const emptyIndex = state.inventory.indexOf(null);
+        if (emptyIndex === -1) return null;
+        const inventory = [...state.inventory];
+        inventory[emptyIndex] = { ...ammo };
+        return { ...state, inventory, combatSupplies: { ...state.combatSupplies, [source]: null } };
       }
       default: {
         const exhaustive: never = action;
@@ -3922,6 +3940,11 @@ export class SimulationEngine {
     player.vitals.hp = Math.min(maxHp, hp + heal);
 
     this.finalizePrayerDepletion(tick);
+    // Infinite Prayer keeps the points; the heal and the prayers going dark still apply, which is
+    // also what stops it proccing again on the next hit.
+    if (this.mechanicsConfig.infinitePrayer) {
+      player.prayerState = { ...player.prayerState, points: player.prayerState.maxPoints };
+    }
 
     this.tickEvents.setTick(tick);
     this.tickEvents.emit({ type: 'player_graphic_applied', spotAnimId: REDEMPTION_SPOTANIM_ID });
@@ -4444,27 +4467,9 @@ export class SimulationEngine {
     };
   }
 
-  private applyPoisonToPlayer(poisonVarp: number): void {
+  private applyPoisonToPlayer(severity: number): void {
     const player = this.player();
-    const currentVarp = player.poisonState.poisonVarp;
-    if (currentVarp < 0 || currentVarp >= VENOM_THRESHOLD) {
-      return;
-    }
-    // A worn serpentine helm (or its recolors) grants immunity to venom and poison; it does not cure
-    // what is already there (https://oldschool.runescape.wiki/w/Serpentine_helm).
-    if (player.equipment.head !== undefined && VENOM_IMMUNE_HEAD_IDS.has(player.equipment.head)) {
-      return;
-    }
-
-    // Reset tick counter on 0→nonzero transition so the first cycle is a full 30 ticks. The
-    // timer band runs AFTER the hit that poisons, so recording the tick is what stops it
-    // spending one of those 30 on the application tick itself.
-    const resetCounter = currentVarp === 0;
-    player.poisonState = {
-      ...player.poisonState,
-      poisonVarp: Math.max(currentVarp, poisonVarp),
-      ...(resetCounter ? { poisonTickCounter: POISON_TICK_INTERVAL, startedTick: this.worldState.tick } : {}),
-    };
+    player.poisonState = applyPlayerPoison(player.poisonState, severity, player.equipment.head, this.worldState.tick);
   }
 
   public getFailedCondition(): FailCondition | null {
