@@ -42,13 +42,17 @@ export function buildZulrahControls(): EncounterControls {
         key: ZULRAH_ROTATION_KEY,
         label: 'Rotation',
         setup: true,
-        info: 'Random picks a new rotation each time one ends. A number repeats that rotation.',
+        info:
+          'Random picks a new rotation each time one ends. A number repeats that rotation: ' +
+          '1 Crimson A, 2 Crimson B, 3 Serp, 4 Tanz.',
+        // Short labels: the Practice panel splits one row between all five, and the rotation names
+        // did not fit there. The names are in `info`.
         choices: [
           { value: 'random', label: 'Random' },
-          { value: '1', label: '1 (Crimson A)' },
-          { value: '2', label: '2 (Crimson B)' },
-          { value: '3', label: '3 (Serp)' },
-          { value: '4', label: '4 (Tanz)' },
+          { value: '1', label: '1' },
+          { value: '2', label: '2' },
+          { value: '3', label: '3' },
+          { value: '4', label: '4' },
         ],
       },
     ],
